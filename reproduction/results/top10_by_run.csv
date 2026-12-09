@@ -1,0 +1,16 @@
+model,seed,signature,top10_percent,paper_top10_percent
+wav2vec,2036,4395629c,27.81,25.7
+wav2vec,2037,ba38d581,25.84,25.7
+wav2vec,2038,5dcd85a2,30.84,25.7
+deep_mel,2036,765c995a,24.02,24.7
+deep_mel,2037,0a01dee9,18.55,24.7
+deep_mel,2038,2fe8bdbf,20.91,24.7
+envelope,2036,613a5eb4,11.33,
+envelope,2037,a73b197d,12.24,
+envelope,2038,260323cb,8.60,
+wav2vec_regression,2036,f4f569b3,5.25,
+wav2vec_regression,2037,50d5eb74,5.27,
+wav2vec_regression,2038,9f4760c7,5.27,
+no_subject_layer,2036,533259f7,21.90,20.2
+no_subject_layer,2037,f75ef560,18.12,20.2
+no_subject_layer,2038,5d7b89a1,21.77,20.2

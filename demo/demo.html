@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interactive demo · Matching Minds to Sounds</title>
+<meta name="description" content="Pick a participant and a clip, match the wrong clips to the heard clip's loudness, listen, and watch each model's ranking.">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<nav class="top" aria-label="Pages"><div class="wrap"><strong>Matching Minds to Sounds</strong><div class="tabs"><a href="index.html" data-tab="story">1 · The story</a><a href="demo.html" data-tab="demo" aria-current="page">2 · Interactive demo</a><a href="poster.html" data-tab="poster">3 · Poster</a></div></div></nav>
+
+<header class="hero small">
+  <div class="wrap">
+    <p class="kicker">Tab 2 · Interactive demo</p>
+    <h1>Try the loudness test yourself</h1>
+    <p class="lede">Listen to a clip, hide it among wrong clips that sound as loud and quiet at the same moments, and watch what each trained model does. The story behind this is in <a href="index.html#s5">Step 5</a> of the main page.</p>
+  </div>
+</header>
+<main>
+<!-- ======================= DEMO ======================= -->
+<section id="demo" aria-labelledby="demo-h">
+<div class="wrap">
+  <span class="sec-num">Interactive demo</span>
+  <h2 class="sec" id="demo-h">Loudness-matched lineups, live</h2>
+  <p style="max-width:760px">Pick a participant and a clip. The <strong>heard clip</strong> (orange) is hidden among wrong clips. Make the wrong clips more or less similar in loudness, then see where each trained model ranks the heard clip. All numbers on this page come from our frozen scores for <strong>one training seed per model</strong> (seed 1), so single clips are noisy; the averages further down are over all 33 participants and 181 clips.</p>
+
+  <div id="filebanner" class="banner" hidden><strong>This page was opened from disk.</strong> Browsers block data loading from <code>file://</code>. Serve the folder instead, e.g. <code>python -m http.server</code> inside <code>demo/</code>, then open <code>http://localhost:8000</code>. The published link needs nothing. The text of the page still reads fine.</div>
+  <div id="loaderr" class="banner" hidden></div>
+
+  <!-- How to read it, with pictures -->
+  <div class="panel">
+    <h3>How to read the demo (three steps)</h3>
+    <svg viewBox="0 0 960 190" role="img" aria-labelledby="t3 d3" style="width:100%;height:auto">
+      <title id="t3">Three steps for reading the demo</title>
+      <desc id="d3">Step 1, choose the lineup. Step 2, listen to the candidates and compare loudness contours. Step 3, read each model's ranking of the heard clip.</desc>
+      <g font-family="system-ui,sans-serif" font-size="13.5" fill="#1d232b">
+        <g transform="translate(5,5)">
+          <rect width="300" height="175" rx="12" fill="#fff" stroke="#cfc9bb"/>
+          <circle cx="26" cy="26" r="14" fill="#1d232b"/><text x="26" y="31" text-anchor="middle" fill="#fff" font-weight="700">1</text>
+          <text x="50" y="31" font-weight="700">Choose the lineup</text>
+          <rect x="20" y="52" width="260" height="8" rx="4" fill="#ddd"/><circle cx="215" cy="56" r="9" fill="#1d232b"/>
+          <text x="20" y="84">Size 2–50 · Hard / Easy / one band</text>
+          <g transform="translate(20,98)">
+            <rect width="18" height="26" fill="#b4540a"/><rect x="24" width="18" height="26" fill="#bbb"/><rect x="48" width="18" height="26" fill="#bbb"/><rect x="72" width="18" height="26" fill="#bbb"/><rect x="96" width="18" height="26" fill="#bbb"/>
+          </g>
+          <text x="20" y="150">Orange = heard clip. Grey = wrong clips.</text>
+        </g>
+        <g transform="translate(330,5)">
+          <rect width="300" height="175" rx="12" fill="#fff" stroke="#cfc9bb"/>
+          <circle cx="26" cy="26" r="14" fill="#1d232b"/><text x="26" y="31" text-anchor="middle" fill="#fff" font-weight="700">2</text>
+          <text x="50" y="31" font-weight="700">Listen and compare</text>
+          <path d="M30 70 l22 -14 v28z" fill="#1d232b"/>
+          <path d="M70 80 C90 40 110 90 130 60 S170 90 200 55 S250 80 280 62" fill="none" stroke="#b4540a" stroke-width="3"/>
+          <path d="M70 84 C90 46 112 88 130 66 S170 84 200 60 S250 84 280 68" fill="none" stroke="#333" stroke-width="2"/>
+          <text x="20" y="118">Play any clip (3 s). Each card draws its</text><text x="20" y="136">loudness contour over the heard clip's.</text>
+          <text x="20" y="158" fill="#666">Hard lineups: contours nearly overlap.</text>
+        </g>
+        <g transform="translate(655,5)">
+          <rect width="300" height="175" rx="12" fill="#fff" stroke="#cfc9bb"/>
+          <circle cx="26" cy="26" r="14" fill="#1d232b"/><text x="26" y="31" text-anchor="middle" fill="#fff" font-weight="700">3</text>
+          <text x="50" y="31" font-weight="700">Read the models</text>
+          <g transform="translate(20,52)">
+            <text y="12">wav2vec</text><rect x="80" width="150" height="14" fill="#eee"/><rect x="80" width="95" height="14" fill="#1f5fa8"/>
+            <text y="36">Deep Mel</text><rect x="80" y="24" width="150" height="14" fill="#eee"/><rect x="80" y="24" width="55" height="14" fill="#c0392b"/>
+            <text y="60">envelope</text><rect x="80" y="48" width="150" height="14" fill="#eee"/><rect x="80" y="48" width="22" height="14" fill="#6b6b6b"/>
+          </g>
+          <text x="20" y="144">Bar = probability given to the heard clip.</text><text x="20" y="162">Dashed tick = chance (1 / lineup size).</text>
+        </g>
+      </g>
+    </svg>
+    <ul class="try small">
+      <li><b>Try:</b> set <i>Hard</i>, size 50, and compare with <i>Easy</i>, size 50 in the table “Across everyone” below. The envelope-only model should drop toward chance (the committed prediction for a loudness reader).</li>
+      <li><b>Try:</b> the subject-layer rows. Same wav2vec network, but another participant's layer. Does the ranking get worse for most clips?</li>
+      <li><b>Try:</b> click a region disc on the scalp map. Removing one region barely moves the average, as the results below show.</li>
+    </ul>
+  </div>
+
+  <!-- controls -->
+  <div class="panel" aria-label="Controls">
+    <h3>1 · Choose a lineup</h3>
+    <div class="controls">
+      <div class="field">
+        <label for="sel-p">Participant (0–32)</label>
+        <div class="row"><select id="sel-p"></select><button id="rand-p" class="small" title="Pick a random participant">Random</button></div>
+        <div class="hint">Anonymous index in the dataset (33 recordings).</div>
+      </div>
+      <div class="field">
+        <label for="sel-t">Test clip (what the participant heard)</label>
+        <div class="row"><button id="prev-t" class="small" aria-label="Previous clip">◀</button><select id="sel-t"></select><button id="next-t" class="small" aria-label="Next clip">▶</button><button id="rand-t" class="small">Random</button></div>
+      </div>
+      <div class="field">
+        <span class="lab" id="lab-kind">Wrong clips (distractors)</span>
+        <div class="seg" role="group" aria-labelledby="lab-kind">
+          <button id="k-hard" aria-pressed="true">Hard</button><button id="k-band" aria-pressed="false">One band</button><button id="k-easy" aria-pressed="false">Easy</button>
+        </div>
+        <div class="hint" id="kind-hint"></div>
+      </div>
+      <div class="field" id="band-field" hidden>
+        <label for="rng-band">Loudness-similarity band: <b id="band-val">0</b> (0 = most similar)</label>
+        <input id="rng-band" type="range" min="0" max="9" value="1">
+        <div class="hint">The ten equal-size similarity bands from the lineup construction. Band 0 here is the paper-figure's band 10.</div>
+      </div>
+      <div class="field">
+        <label for="rng-size">Lineup size (including the heard clip): <b id="size-val">10</b></label>
+        <input id="rng-size" type="range" min="2" max="50" value="10">
+        <div class="hint" id="size-hint"></div>
+      </div>
+      <div class="field">
+        <span class="lab">Options</span>
+        <label style="font-weight:400"><input type="checkbox" id="opt-quiz"> Quiz mode: hide the answer and model results until I reveal them</label>
+        <label style="font-weight:400"><input type="checkbox" id="opt-env" checked> Draw loudness contours</label>
+      </div>
+    </div>
+    <p id="status-load" role="status"></p>
+  </div>
+
+  <div class="panel">
+    <h3>2 · Listen</h3>
+    <p class="heardline" id="heard-line"></p>
+    <div class="row">
+      <button class="primary" id="play-heard">▶ Play the heard clip</button>
+      <button id="play-all">▶ Play every candidate in turn</button>
+      <button id="stop-all">Stop the sequence</button>
+      <span class="small muted" id="play-note"></span> <span class="small" id="audio-note" role="status"></span>
+    </div>
+    <div class="legend small"><span>Each card: <b>#</b> candidate number · its words · its loudness contour (dark) over the heard clip's (orange). Candidates are shuffled.</span></div>
+    <div class="cands" id="cands" aria-label="Candidate clips"></div>
+  </div>
+
+  <div class="panel maskwrap" id="models-panel">
+    <div class="maskmsg" id="maskmsg" hidden><div><p><b>Quiz mode</b><br>Listen to the candidates, make your guess, then:</p><button class="primary" id="reveal">Reveal answer and model results</button></div></div>
+    <div id="models-inner">
+      <h3>3 · What each model thinks</h3>
+      <p class="summary-line" id="sum-line" aria-live="polite"></p>
+      <div class="tablewrap">
+      <table class="matrix" id="matrix">
+        <thead><tr><th>Model or condition</th><th>Heard clip's rank</th><th>Probability given to it</th><th>All candidates, best → worst</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p class="small muted">Rank 1 is the model's top choice. Probability is the softmax of the model's scores over this lineup (the paper's Eq. 2); the dashed tick marks chance, 1 divided by the lineup size. In each strip every cell is a candidate, darker = more probable, outlined = the heard clip. Click a row to inspect it.</p>
+
+      <div class="twocol">
+        <div>
+          <h4 id="inspect-h">Ranking in detail</h4>
+          <div class="rank-list" id="rank-list"></div>
+        </div>
+        <div>
+          <h4>Scalp map: click a disc to select that region-removal model</h4>
+          <svg class="scalp" id="scalp" viewBox="-0.2 -0.2 1.4 1.4" role="group" aria-label="Scalp map with five removable regions"></svg>
+          <p class="small muted" id="scalp-note">Dots: the 60 EEG sensors, front of the head at the top, shaded by the wav2vec model's mean attention weight (darker = more). Dashed discs: the regions removed from the spatial attention.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>Across everyone at these settings</h3>
+    <p class="small muted">Every participant × every test clip, with the lineup type and size chosen above (the lineup for a given clip is always the same). “Top-1” is how often the heard clip is ranked first; “distractors beaten” is the fraction of wrong clips it outscores (0.5 = chance); “probability” is the mean probability given to the heard clip.</p>
+    <div class="tablewrap"><table class="aggtable" id="agg">
+      <thead><tr><th>Model or condition</th><th class="barcell">Top-1 accuracy</th><th class="num">Distractors beaten</th><th class="num">Mean probability on heard clip</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="small muted" id="agg-note"></p>
+  </div>
+</div>
+</section>
+<section class="block" id="explore">
+<div class="wrap narrow">
+  <span class="sec-num">Over everyone</span>
+  <h3>Explore the numbers (computed live from the demo data, seed 1)</h3>
+  <p>These two charts are rebuilt in your browser from the same score files as the demo; nothing is typed in by hand except the diamonds on the first chart, which are the values in our <code>report_*_s1.json</code> files.</p>
+  <div class="panel">
+    <h4 style="margin-top:0">Accuracy against loudness similarity</h4>
+    <div id="chart-band"></div>
+    <p class="small muted">Lines: computed live. Diamonds: the repository report for seed 1 (exact band membership, all eligible distractors). The two agree to within 0.016 everywhere (the largest gap is Deep Mel's most-similar band) because the demo keeps only about 64 candidates per clip in the most-similar band and about 20 in each other band. The pooled three-seed figure above is the headline; this one is a single seed.</p>
+  </div>
+  <div class="panel">
+    <h4 style="margin-top:0">Every participant: easy against hard accuracy</h4>
+    <div id="chart-scatter"></div>
+    <p class="small muted">Each dot is one participant's mean F on easy lineups (x, from the 200 random candidates) and hard lineups (y, the 49 most-similar). Dots on the dashed diagonal would lose nothing; dots on the line F = 0.5 are at chance. Retention R is how far a dot sits above the 0.5 line, relative to its distance to the right of 0.5.</p>
+  </div>
+</div>
+</section>
+<section class="block" id="built">
+<div class="wrap narrow">
+  <span class="sec-num">Under the hood</span>
+  <h2>How this demo is built</h2>
+  
+  <ul>
+    <li>Static files only. <code>demo/lineup-core.js</code> loads <code>data/manifest.json</code> and one quantised score matrix per condition (int16, 33 participants × 181 test clips × 250 candidates), ranks the chosen lineup and takes a softmax. It plays the 3-second clip from constant-bitrate MP3 files.</li>
+    <li>Slot 0 is the heard clip, slots 1 to 49 the hard distractors (most similar first) and slots 50 to 249 are random eligible clips. The demo's <i>Easy</i> lineup therefore draws from 200 random clips, an approximation of the exact easy expectation used in the results. Checked on seed 1: from these files F_hard for wav2vec is 0.7176 (report: 0.7176) and F_easy is 0.779 (report: 0.7767).</li>
+    <li>Models shown are seed 1 of each (signatures 4395629c wav2vec, 765c995a Deep Mel, 613a5eb4 envelope). The subject-layer and region conditions use wav2vec seed 1. The small loudness contours are computed in your browser from the MP3 as a plain RMS in 125 ms steps; they illustrate the idea and are not the 8 Hz envelope used to build the lineups.</li>
+  </ul>
+</div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    Hasita Chowdary Meka and Ardhra Ann Denny · CS 7150 · Poster day Dec 10. Static page: no tracking, no external libraries. The upstream model code is CC BY-NC 4.0, so this project is for non-commercial use.
+  </div>
+</footer>
+<script src="site.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

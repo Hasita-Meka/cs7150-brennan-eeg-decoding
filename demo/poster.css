@@ -1,0 +1,41 @@
+/* Poster tab. Sizes are in em from .poster so the whole poster can be scaled with one variable (--s). */
+.posterwrap { background: #e9e5db; padding: 22px 0 30px; border-bottom: 1px solid var(--line); }
+.poster { --s: 1; font-size: calc(16px * var(--s)); line-height: 1.45; max-width: 1500px; margin: 0 auto; background: #fff; border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.12); color: var(--ink); }
+.poster h1, .poster h2, .poster h3 { font-family: var(--serif); }
+.p-head { display: grid; grid-template-columns: 1fr auto; gap: 2em; align-items: center; background: #1d232b; color: #fff; padding: 1.4em 2em; }
+.p-head h1 { margin: 0 0 .25em; font-size: 2.6em; line-height: 1.1; }
+.p-head p { margin: 0; color: #d9dde3; font-size: 1.05em; }
+.p-head .p-by { color: #fff; font-weight: 600; font-size: 1.15em; margin-bottom: .2em; }
+.p-link { text-align: center; border: 2px dashed #8b95a3; border-radius: .6em; padding: .7em 1em; font-size: .9em; max-width: 17em; }
+.p-link b { display: block; font-size: 1.1em; color: #ffd7a8; }
+.p-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1em; padding: 1.1em; align-items: start; }
+.p-col { display: grid; gap: 1.1em; align-content: start; }
+.p-box { border: 1px solid var(--line); border-radius: .7em; padding: .9em 1.1em 1em; background: #fdfcf9; }
+.p-box > h2 { margin: 0 0 .45em; font-size: 1.45em; line-height: 1.2; padding-bottom: .25em; border-bottom: 3px solid var(--accent); }
+.p-box.blue > h2 { border-color: var(--w2v); }
+.p-box.grey > h2 { border-color: var(--ink-3); }
+.p-box p, .p-box li { font-size: 1em; margin: 0 0 .55em; }
+.p-box ul, .p-box ol { margin: 0 0 .4em; padding-left: 1.2em; }
+.p-big { font: 700 1.5em/1.25 var(--serif); margin: 0 0 .4em; }
+.p-box figure { margin: .6em 0 .3em; padding: .4em; }
+.p-box figcaption { font-size: .82em; color: var(--ink-2); }
+.p-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5em; margin: .4em 0 .6em; }
+.p-nums div { text-align: center; border: 1px solid var(--line); border-radius: .6em; padding: .5em .3em; background: #fff; }
+.p-nums b { display: block; font: 700 2.3em/1 var(--serif); }
+.p-nums span { font-size: .85em; color: var(--ink-2); }
+.p-nums .w b { color: var(--w2v); } .p-nums .d b { color: var(--deepmel); } .p-nums .e b { color: var(--env); }
+.p-steps { counter-reset: st; list-style: none; padding: 0 !important; }
+.p-steps li { counter-increment: st; position: relative; padding-left: 2.1em; margin-bottom: .6em; }
+.p-steps li::before { content: counter(st); position: absolute; left: 0; top: .05em; width: 1.5em; height: 1.5em; border-radius: 50%; background: var(--ink); color: #fff; font-weight: 700; font-size: .9em; display: grid; place-items: center; }
+.p-warn { border-left: .35em solid var(--accent); background: var(--accent-bg); padding: .6em .9em; border-radius: 0 .6em .6em 0; margin: .5em 0; }
+.p-warn p:last-child { margin-bottom: 0; }
+.p-refs { font-size: .8em; color: var(--ink-2); }
+.p-refs li { font-size: 1em; margin-bottom: .3em; }
+.p-foot { padding: .7em 1.4em; border-top: 1px solid var(--line); font-size: .85em; color: var(--ink-3); }
+@media (max-width: 1000px) { .p-cols { grid-template-columns: 1fr; } .p-head { grid-template-columns: 1fr; } }
+
+/* talk track and Q&A, below the poster */
+.talk { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin: 14px 0 24px; }
+.talk > div { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px 6px; }
+.talk h3 { margin: 0 0 8px; font-size: 18px; }
+.talk .time { float: right; font: 600 13px var(--sans); color: var(--ink-3); }

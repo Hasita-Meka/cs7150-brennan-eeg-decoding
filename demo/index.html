@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matching Minds to Sounds: what does a contrastive brain decoder decode?</title>
+<meta name="description" content="CS 7150 project on Defossez et al. (2023): does an EEG speech decoder use what was said, or only how loud it was? The story, step by step.">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<nav class="top" aria-label="Pages"><div class="wrap"><strong>Matching Minds to Sounds</strong><div class="tabs"><a href="index.html" data-tab="story" aria-current="page">1 · The story</a><a href="demo.html" data-tab="demo">2 · Interactive demo</a><a href="poster.html" data-tab="poster">3 · Poster</a></div></div><div class="subnav"><div class="wrap"><a href="#s1">Question</a><a href="#s2">Data and model</a><a href="#s3">Reproduce</a><a href="#s4">Take apart</a><a href="#s5">Loudness test</a><a href="#s6">Results</a><a href="#s7">How far to trust</a><a href="#s8">Conclusion</a><a href="#bibliography">References</a><a href="#guides">READMEs</a></div></div></nav>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="kicker">CS 7150 Deep Learning · Northeastern University</p>
+    <h1>Matching Minds to Sounds: what does a contrastive brain decoder actually decode?</h1>
+    <p class="lede">A published model can tell, from EEG alone, which 3-second clip of a story a person was hearing. Is it using <em>what was said</em>, or only <em>how loud it was</em>?</p>
+    <p class="by">Hasita Chowdary Meka and Ardhra Ann Denny · a reproduction, ablation and extension of Défossez et al. (2023), on the Brennan and Hale (2019) EEG data</p>
+    <p class="cta"><a class="btn primary" href="demo.html">Try the interactive demo →</a> <a class="btn" href="poster.html">See the poster</a> <a class="btn" href="#flow">Follow how we did it ↓</a></p>
+    <div class="chips">
+      <div class="chip"><b>0.76 · 0.59 · 0.27</b><span>Share of its above-chance margin each model keeps when every wrong clip has a similar loudness contour: wav2vec, Deep Mel, envelope-only.</span></div>
+      <div class="chip"><b>5.26%</b><span>Top-10 accuracy with a regression loss instead of the contrastive loss: exactly chance. The contrastive loss is essential.</span></div>
+      <div class="chip"><b>28.9% → 15.9%</b><span>Top-10 when another participant's subject layer replaces the model's own (wav2vec, seed 1).</span></div>
+      <div class="chip"><b>Not validated</b><span>The “anchors” that turn retention into a position between loudness and content. We report this ourselves, so those zones are soft.</span></div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="block" id="flow">
+<div class="wrap">
+  <span class="sec-num">The project at a glance</span>
+  <h2>How we did it, in seven steps</h2>
+  <p class="lead" style="max-width:760px">We started from a published brain decoder, checked that we could make it work, took it apart to see why it works, and then gave it a test the paper never ran. Each step below says what we did, why, and what we found, and ends with the question it hands to the next step.</p>
+  <ol class="flow">
+    <li><a href="#s1"><b>1</b><strong>Ask the question</strong><span>Content or loudness?</span></a></li>
+    <li><a href="#s2"><b>2</b><strong>Data and model</strong><span>EEG in, clip ranking out</span></a></li>
+    <li><a href="#s3"><b>3</b><strong>Reproduce</strong><span>Do we match the paper?</span></a></li>
+    <li><a href="#s4"><b>4</b><strong>Take it apart</strong><span>Which ingredient matters?</span></a></li>
+    <li><a href="#s5"><b>5</b><strong>Build the test</strong><span>Loudness-matched lineups</span></a></li>
+    <li><a href="#s6"><b>6</b><strong>Results</strong><span>How much is lost?</span></a></li>
+    <li><a href="#s7"><b>7</b><strong>How far to trust it</strong><span>Caveats and checks</span></a></li>
+  </ol>
+<figure class="wide"><img width="3240" height="2120" src="figures/01_framework.png" alt="Diagram of the whole project in three panels: A the paper's framework, B our reproduction, Aim 1 and Aim 2, C results and outputs." loading="lazy"><figcaption><b>The whole project on one page.</b> A (blue): the paper's framework. B (green): our work, in three parts: reproduction, Aim 1 (why does the framework work) and Aim 2 (loudness-matched lineups). C (brown): results and outputs. Click the picture to enlarge it.</figcaption></figure>
+</div>
+</section>
+<section class="block step" id="s1">
+<div class="wrap narrow">
+  <span class="stepno">Step 1 of 7</span>
+  <h2>Ask the question</h2>
+  <p class="lead">A published model can tell, from EEG alone, which 3-second clip of a story a person was hearing. Before trusting what that means, we asked what the model is actually listening to.</p>
+  <div class="flowcard">
+    <div><b>What we did</b><p>Read Défossez et al. (2023) and picked one thing to doubt: loudness. Speech gets louder and quieter from word to word, and the brain follows that closely.</p></div>
+    <div><b>Why</b><p>The paper credits <i>content</i> (words and meaning), but it never tests lineups where every wrong clip has the same loudness contour as the right one.</p></div>
+    <div><b>What we found</b><p>Our question: <b>does the decoder use what was said, or only how loud it was?</b> The answer sets the rest of the project.</p></div>
+  </div>
+  <h3>The task, in one picture</h3>
+  <p>Défossez et al. (2023) train a neural network that reads a few seconds of non-invasive brain recording (EEG or MEG) and produces a numeric “fingerprint”. They compare that fingerprint with the fingerprints of many candidate sound clips, and the model's guess is the clip whose fingerprint is closest. On the EEG data we use, the question is: <strong>out of about 190 test clips, is the clip the person heard in the model's top 10?</strong> Guessing blindly gives 10/190 = 5.26%.</p>
+
+  <figure>
+    <svg viewBox="0 0 760 250" role="img" aria-labelledby="t1 d1" style="width:100%;height:auto">
+      <title id="t1">How retrieval decoding works</title>
+      <desc id="d1">A person hears a clip. Their EEG goes into a brain model that outputs an estimate. The estimate is scored against the fingerprint of each candidate clip, and candidates are ranked.</desc>
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+      <g font-family="system-ui,sans-serif" font-size="13" fill="#1d232b">
+        <rect x="10" y="20" width="130" height="64" rx="10" fill="#fdf0e1" stroke="#b4540a"/>
+        <text x="75" y="46" text-anchor="middle" font-weight="700">Heard clip</text><text x="75" y="64" text-anchor="middle">3 s of story</text>
+        <path d="M140 52H178" stroke="#555" stroke-width="2" marker-end="url(#ah)"/>
+        <rect x="180" y="20" width="120" height="64" rx="10" fill="#fff" stroke="#999"/>
+        <text x="240" y="46" text-anchor="middle" font-weight="700">EEG</text><text x="240" y="64" text-anchor="middle">60 scalp sensors</text>
+        <path d="M300 52H338" stroke="#555" stroke-width="2" marker-end="url(#ah)"/>
+        <rect x="340" y="20" width="150" height="64" rx="10" fill="#eaf1fa" stroke="#1f5fa8"/>
+        <text x="415" y="42" text-anchor="middle" font-weight="700">Brain model</text><text x="415" y="58" text-anchor="middle">subject layer +</text><text x="415" y="73" text-anchor="middle">spatial attention + convs</text>
+        <path d="M490 52H528" stroke="#555" stroke-width="2" marker-end="url(#ah)"/>
+        <rect x="530" y="20" width="110" height="64" rx="10" fill="#fff" stroke="#999"/>
+        <text x="585" y="46" text-anchor="middle" font-weight="700">Estimate</text><text x="585" y="64" text-anchor="middle">“fingerprint”</text>
+        <text x="585" y="104" text-anchor="middle" fill="#555">compare with each candidate</text>
+        <path d="M585 110V138" stroke="#555" stroke-width="2" marker-end="url(#ah)"/>
+        <g transform="translate(20,142)">
+          <text x="0" y="14" font-weight="700">Candidates, ranked by score (probability = softmax of scores)</text>
+          <rect x="0" y="26" width="700" height="22" rx="4" fill="#f3f0e9" stroke="#ddd"/>
+          <rect x="0" y="26" width="360" height="22" rx="4" fill="#9db7d6"/><text x="8" y="42">#1 clip … 36%</text>
+          <rect x="0" y="54" width="250" height="22" rx="4" fill="#b8cde3"/><text x="8" y="70" fill="#1d232b">#2 the heard clip … 25%  ← what we check</text>
+          <rect x="0" y="82" width="120" height="22" rx="4" fill="#d3e0ee"/><text x="8" y="98">#3 clip … 12%</text>
+        </g>
+      </g>
+    </svg>
+    <figcaption>Retrieval decoding. The numbers in the ranking are illustrative; the demo tab shows the real ones from our trained models.</figcaption>
+  </figure>
+  <h3>Why loudness is a suspect</h3>
+  <p>Speech has a loudness contour, its slow rises and falls from word to word, and the brain's response to speech follows it closely (Lalor and Foxe 2010; Ding and Simon 2012). A decoder could therefore score well just by noticing “this clip got loud at the same moments my EEG shows loud-ish responses”, without ever representing a word. A random lineup would hardly notice: two random clips usually have different contours, so loudness alone can pick the right one.</p>
+  <p>The paper credits its accuracy to linguistic content (its interpretation is lexical and semantic), but it never tests lineups in which every wrong clip has the same loudness contour as the right one. That test is our extension.</p>
+  <h3>Easy lineups against hard lineups</h3>
+  <figure>
+    <svg viewBox="0 0 760 240" role="img" aria-labelledby="t2 d2" style="width:100%;height:auto">
+      <title id="t2">Easy versus hard lineup</title>
+      <desc id="d2">In the easy lineup the wrong clips have loudness contours that differ from the heard clip's. In the hard lineup they all follow nearly the same contour.</desc>
+      <g font-family="system-ui,sans-serif" font-size="13" fill="#1d232b">
+        <text x="10" y="18" font-weight="700">Easy lineup: random wrong clips</text>
+        <text x="400" y="18" font-weight="700">Hard lineup: wrong clips with a matching loudness contour</text>
+        <!-- easy: heard (orange) + random contours -->
+        <g transform="translate(10,28)" fill="none" stroke-width="2.2">
+          <rect width="350" height="86" fill="#fff" stroke="#ddd"/>
+          <path d="M5 70 C40 60 50 10 90 18 S130 66 170 40 S230 6 260 30 S320 60 345 22" stroke="#b4540a" stroke-width="3"/>
+          <path d="M5 20 C50 70 70 60 110 50 S170 8 210 56 S300 70 345 60" stroke="#8aa"/>
+          <path d="M5 50 C70 20 90 30 140 66 S200 70 250 14 S320 20 345 48" stroke="#aab"/>
+          <path d="M5 62 C60 62 120 58 160 20 S250 66 345 36" stroke="#9a9"/>
+        </g>
+        <!-- hard -->
+        <g transform="translate(400,28)" fill="none" stroke-width="2.2">
+          <rect width="350" height="86" fill="#fff" stroke="#ddd"/>
+          <path d="M5 70 C40 60 50 10 90 18 S130 66 170 40 S230 6 260 30 S320 60 345 22" stroke="#b4540a" stroke-width="3"/>
+          <path d="M5 66 C40 62 52 16 90 22 S130 62 170 44 S230 10 260 34 S320 56 345 26" stroke="#8aa"/>
+          <path d="M5 72 C40 58 48 14 90 15 S130 68 170 38 S230 4 260 28 S320 62 345 20" stroke="#aab"/>
+          <path d="M5 68 C40 64 52 8 90 20 S130 64 170 42 S230 9 260 32 S320 58 345 24" stroke="#9a9"/>
+        </g>
+        <text x="10" y="140">An orange heard clip among clips that rise and fall in other places.</text>
+        <text x="10" y="158">A decoder that tracks only loudness can pick it out.</text>
+        <text x="400" y="140">Every wrong clip rises and falls in the same places.</text>
+        <text x="400" y="158">Only something beyond the loudness contour can separate them.</text>
+        <text x="10" y="196" font-weight="700">Hard lineup recipe in this project</text>
+        <text x="10" y="214">The 49 other clips (of ~2,000) most similar to the heard clip by cosine on its slow (8 Hz) log loudness envelope, plus the heard clip.</text>
+        <text x="10" y="232" fill="#666">Sketches above are schematic. In the demo, the small curves are real loudness contours measured from the audio.</text>
+      </g>
+    </svg>
+    <figcaption>If the decoder relies on loudness, accuracy should fall sharply from the left lineup to the right one. If it relies on content, it should fall less.</figcaption>
+  </figure>
+  <p class="bridge"><span>Next</span> before we can test that, we need a decoder we trust. So we rebuilt the authors' setup (Step 2) and checked it against the paper (Step 3).</p>
+</div>
+</section>
+<section class="block step" id="s2">
+<div class="wrap narrow">
+  <span class="stepno">Step 2 of 7</span>
+  <h2>Data and model</h2>
+  <p class="lead">What goes in, what comes out, and which model we started from. We did not design the decoder; we used the authors' code.</p>
+  <div class="flowcard">
+    <div><b>What we did</b><p>Used the authors' decoder on the Brennan and Hale (2019) EEG: 33 people hearing the first chapter of <i>Alice in Wonderland</i>. Trained it with three targets (wav2vec 2.0, Deep Mel, a loudness envelope) and three seeds.</p></div>
+    <div><b>Why</b><p>That dataset is small enough to retrain on one GPU in about an hour per run, and it is one of the datasets in the paper.</p></div>
+    <div><b>What we found</b><p>A decoder that ranks about 190 test clips for each EEG window. Guessing blindly gets the right clip into the top 10 only 5.26% of the time.</p></div>
+  </div>
+  <h3>Data and task</h3>
+  <ul>
+    <li><b>EEG:</b> Brennan and Hale (2019): people listening to the first chapter of <i>Alice's Adventures in Wonderland</i>. The repository's loader reads 33 recordings. The demo's participant numbers 0–32 are anonymous indices.</li>
+    <li><b>Audio:</b> the LibriVox recording (public domain), in 12 sound files.</li>
+    <li><b>Splits:</b> sentence blocks of at least 6 s; 20% test and 10% validation (seed 12). Test windows start 0.5 s before each word. This is the authors' loader, not ours.</li>
+    <li><b>Paper metric:</b> top-10 accuracy over about 190 test clips (chance 5.26%).</li>
+    <li><b>Why EEG and this dataset:</b> it is small enough to retrain on one GPU in about an hour per run, and it is one of the datasets in the paper.</li>
+  </ul>
+  <h3>The decoder (the authors' model)</h3>
+  <p>The model takes a window of EEG and outputs an estimate with the same shape as the target for the clip. Training uses a <b>contrastive (CLIP-style) loss</b>: within a batch, the estimate must be closer to its own clip's target than to every other clip's. At test time the estimate is compared with every candidate target; a candidate's score divides by its norm (computed over channels and time) and does not normalise the estimate (<code>get_scores</code> in <code>bm/losses.py</code>). That is why a lineup's probabilities are a softmax over scores.</p>
+  <p>Two pieces matter for our probes. A <b>subject layer</b> holds one matrix per participant, applied to the sensor channels. A <b>spatial attention</b> module (<code>ChannelMerger</code>) weights sensors by their scalp position and, during training, randomly switches off all sensors within a radius of 0.2 of a random point (spatial dropout). The convolutional stack between them is the authors' (<code>bm/models/simpleconv.py</code>); we did not change it.</p>
+  <h4>Three targets: what the model tries to match</h4>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Target</th><th>What it is</th><th>Why we use it</th></tr></thead>
+    <tbody>
+      <tr><td>wav2vec 2.0</td><td>Hidden states of a pretrained speech network (Baevski et al. 2020)</td><td>The paper's main model.</td></tr>
+      <tr><td>Deep Mel</td><td>Mel spectrogram passed through a learned speech module (768 channels in our exports)</td><td>A weaker, non-pretrained target; tests whether pretraining reduces reliance on loudness.</td></tr>
+      <tr><td>Envelope (ours)</td><td>A 1-channel loudness envelope (<code>Envelope</code> in <code>bm/features/audio.py</code>)</td><td>A model that can only read loudness. It calibrates what “loudness-only” looks like. Our check against the lineup envelope: r = 0.982 to 0.992 per sound file, 0.994 to 0.998 after an 8 Hz low-pass.</td></tr>
+    </tbody>
+  </table></div>
+<figure><img width="2297" height="682" src="figures/07_training_curves.png" alt="Training and validation loss per epoch for the contrastive models, three seeds each, with dots at the best validation epoch." loading="lazy"><figcaption>Training curves of the contrastive models: training and validation loss per epoch for three seeds each; dots mark the best validation epoch, the checkpoint kept (early stopping after 10 epochs without improvement).</figcaption></figure>
+  <p class="bridge"><span>Next</span> does our rebuilt model match what the paper reports?</p>
+</div>
+</section>
+<section class="block step" id="s3">
+<div class="wrap narrow">
+  <span class="stepno">Step 3 of 7</span>
+  <h2>Reproduce the paper</h2>
+  <p class="lead">We cannot compare an extension with the paper unless our base model behaves like theirs.</p>
+  <div class="flowcard">
+    <div><b>What we did</b><p>Retrained the authors' model for three seeds on one V100 (the paper used two GPUs) and compared top-10 accuracy with the paper's Tables 2 and 3.</p></div>
+    <div><b>Why</b><p>If our base model were off, any later finding could be our setup rather than the decoder.</p></div>
+    <div><b>What we found</b><p>wav2vec lands at <b>28.2 ± 2.5%</b> against the paper's 25.7%, within one SD. Nine of the ten ablation rows in Table 3 match; removing clamping is the exception.</p></div>
+  </div>
+  <p>The authors' code, <code>model=clip_conv</code>, three seeds (2036, 2037, 2038), one V100 and batch size 256 (paper: two GPUs; so each batch's negatives come from 256 windows instead of 128). We evaluate with the repository's <code>run_eval_probs</code>. <i>Why:</i> we cannot compare our extension with the paper unless the base model behaves like theirs.</p>
+  <h3>Our numbers against the paper's</h3>
+  <div class="tablewrap"><table>
+    <caption>Top-10 over the test clips (%). Seeds 1 / 2 / 3 from the repository's evaluation; mean ± SD over seeds. Chance 5.26%.</caption>
+    <thead><tr><th>Model</th><th class="num">Paper (Brennan EEG)</th><th class="num">Ours, seeds 1 / 2 / 3</th><th class="num">Ours, mean ± SD</th></tr></thead>
+    <tbody>
+      <tr><td>wav2vec 2.0 target</td><td class="num">25.7</td><td class="num">27.8 / 25.8 / 30.8</td><td class="num">28.2 ± 2.5</td></tr>
+      <tr><td>Deep Mel target</td><td class="num">24.7</td><td class="num">24.0 / 18.6 / 20.9</td><td class="num">21.2 ± 2.7</td></tr>
+      <tr><td>No subject layer</td><td class="num">20.2</td><td class="num">21.9 / 18.1 / 21.8</td><td class="num">20.6 ± 2.1</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>wav2vec lands within one SD of the paper, so we count it as reproduced. Seeds differ by up to 5 points, so any single run is noisy.</li>
+    <li>Deep Mel is a little below the paper; its seed range (18.6 to 24.0) reaches the paper's number at the top.</li>
+    <li>The gaps match: removing the subject layer costs about 8 points here (28.2 to 20.6) and 5.5 in the paper.</li>
+  </ul>
+  <div class="callout gray"><p><b>The mel-target rows.</b> The paper's Table 2 gives 8.0% (contrastive) and 6.0% (regression) for a mel-spectrogram target. Our project figures (the figure below and the one-page overview) show 5.8% contrastive and 6.1% regression, close to the 5.25% of a random guess. These two values are in the figures but not yet in the reproduction table of the repository's README, which still says they sit only in the cluster logs; we have not re-derived them for this page.</p></div>
+<figure><img width="1367" height="670" src="figures/05_reproduction_table2.png" alt="Top-10 accuracy for each model in the paper's Table 2, our three seeds as dots against the paper's mean and spread." loading="lazy"><figcaption>Reproduction of the paper's Table 2 (Brennan column): top-10 accuracy over 190 test segments, our three seeds (mean ± SD, dots) against the paper (mean ± SD).</figcaption></figure><figure><img width="1778" height="830" src="figures/06_reproduction_table3.png" alt="Top-10 accuracy without each component, ours against the paper's Table 3." loading="lazy"><figcaption>Reproduction of the paper's Table 3 (Brennan column): top-10 accuracy without each component. Nine of ten rows match; removing clamping costs less and varies more in ours.</figcaption></figure><figure><img width="1212" height="670" src="figures/11_per_participant_accuracy.png" alt="Top-10 accuracy for each of the 33 participants, averaged over three seeds, with median lines." loading="lazy"><figcaption>Paper-style top-10 accuracy for each of the 33 participants (ranking among the 181 test clips), averaged over three seeds; lines mark the medians. Some people are decoded far better than others.</figcaption></figure>
+  <p class="bridge"><span>Next</span> the decoder works. Which of its ingredients is responsible?</p>
+</div>
+</section>
+<section class="block step" id="s4">
+<div class="wrap narrow">
+  <span class="stepno">Step 4 of 7</span>
+  <h2>Take it apart</h2>
+  <p class="lead">The paper credits three ingredients: the contrastive loss, a pretrained speech representation, and a subject layer for each participant. We tested each, and asked whether any one scalp region carries the decoding.</p>
+  <div class="flowcard">
+    <div><b>What we did</b><p>Trained without each ingredient (regression loss, weaker targets, no subject layer). At test time only, swapped in other participants' subject layers and removed scalp regions from the attention.</p></div>
+    <div><b>Why</b><p>To see which parts of the credit hold up, and to learn what the network leans on before testing loudness.</p></div>
+    <div><b>What we found</b><p>The contrastive loss is essential (regression gives <b>5.26%, exactly chance</b>). Targets rank envelope 10.7% &lt; Deep Mel 21.2% &lt; wav2vec 28.2%. The subject layer matters. No single scalp region does.</p></div>
+  </div>
+  <ul>
+    <li><b>Training ablations:</b> regression (MSE) loss instead of contrastive; envelope, Deep Mel or wav2vec target; no subject layer. Three seeds each.</li>
+    <li><b>Subject-layer swap (evaluation only):</b> give each participant another participant's trained layer (five shuffles with no fixed points, averaged per window), or the average of all trained layers. <i>Why:</i> shows whether the layer carries participant-specific information the shared network relies on.</li>
+    <li><b>Scalp-region removal (evaluation only):</b> remove the sensors in a disc of radius 0.2 from the attention, for five regions, and compare with 20 random patches (centred on randomly chosen sensors, seed 0). <i>Why:</i> a first look at whether decoding hinges on one place; the random patches say how much any similar-sized hole costs.</li>
+  </ul>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Ingredient</th><th>Paper's evidence on Brennan</th><th>Our test</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Contrastive loss</td><td>Mel target: 6.0% with regression, 8.0% contrastive (Table 2)</td><td>wav2vec target with a regression loss</td><td>5.26 ± 0.01% (exactly chance), against 28.2 ± 2.5% contrastive</td></tr>
+      <tr><td>Pretrained speech representation</td><td>Deep Mel 24.7%, wav2vec 25.7% (Table 2)</td><td>Envelope, Deep Mel and wav2vec targets</td><td>10.7 ± 1.9%, 21.2 ± 2.7% and 28.2 ± 2.5%</td></tr>
+      <tr><td>One network with a subject layer</td><td>25.7% falls to 20.2% without it (Table 3)</td><td>Training without it; swapping trained layers</td><td>Without it 20.6 ± 2.1%. Swap on seed 1 (own: 28.9%): another participant's layer 15.9%, the mean layer 21.1%</td></tr>
+      <tr><td>Decoding comes from brain responses</td><td>Brennan's attention map is the one the paper calls not auditory (Fig. A.3)</td><td>Five scalp regions removed, against 20 random patches</td><td>Drops of 0.005 to 0.011 in F_easy; for every region at least 25% of random patches drop as much</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>The contrastive loss is essential.</b> With regression the model learns nothing usable: accuracy equals chance. Picking the right clip against negatives is what makes decoding work.</li>
+    <li><b>Loudness alone gets you something.</b> The envelope model reaches 10.7%, about twice chance; wav2vec adds about 17 points on top, so most of the accuracy needs more than loudness.</li>
+    <li><b>The subject layer matters on EEG.</b> It holds participant-specific information.</li>
+  </ul>
+<figure><img width="1677" height="707" src="figures/08_aim1_ingredients.png" alt="Bars for top-10 accuracy: regression loss at chance, three targets increasing from envelope to Deep Mel to wav2vec, and the model without a subject layer." loading="lazy"><figcaption>Aim 1, the three credited ingredients on Brennan: without the contrastive loss decoding is at chance; richer speech targets decode better (envelope &lt; Deep Mel &lt; wav2vec); removing the subject layer costs 7.6 points. Bars: mean ± SD over three seeds (dots).</figcaption></figure>  <h4>Subject-layer swap (wav2vec seed 1)</h4>
+  <p>Own layer: F_easy 0.777, F_hard 0.718, top-10 28.9%. Another participant's layer: F_easy drops by 0.099 [0.078, 0.123] (Wilcoxon p 2e-09), F_hard by 0.075 [0.053, 0.100], top-10 15.9%: the model loses about 36% of its above-chance easy margin. The average of the trained layers: F_easy drops by 0.050 [0.029, 0.073] (p 2e-05), top-10 21.1% (about 18% of the margin). The swap shows what the <i>trained</i> model uses, not what training without the layer would reach; that is the 20.6 ± 2.1% ablation.</p>
+  <div class="tablewrap"><table>
+    <caption>Scalp regions removed from the attention (wav2vec seed 1). Intervals are 95% bootstrap intervals over participants and clips.</caption>
+    <thead><tr><th>Region</th><th class="num">Sensors removed</th><th class="num">Drop in F_easy</th><th class="num">Wilcoxon p</th><th class="num">Drop in F_hard</th><th class="num">Top-10</th><th class="num">Random patches dropping as much</th></tr></thead>
+    <tbody>
+      <tr><td>frontopolar (8, 9, 19, 20, 21, 34, 35, 36, 50)</td><td class="num">9</td><td class="num">0.010 [0.003, 0.017]</td><td class="num">0.0031</td><td class="num">0.008 [0.001, 0.016]</td><td class="num">25.9%</td><td class="num">25%</td></tr>
+      <tr><td>fronto central (1, 2, 3, 7, 8, 9, 19)</td><td class="num">7</td><td class="num">0.005 [-0.000, 0.010]</td><td class="num">0.068</td><td class="num">0.004 [-0.001, 0.009]</td><td class="num">27.6%</td><td class="num">40%</td></tr>
+      <tr><td>left temporal (17, 30, 31, 32, 46, 47, 59, 60)</td><td class="num">8</td><td class="num">0.011 [0.003, 0.019]</td><td class="num">0.0093</td><td class="num">0.009 [0.001, 0.018]</td><td class="num">26.9%</td><td class="num">25%</td></tr>
+      <tr><td>right temporal (11, 23, 24, 25, 39, 40, 52, 53)</td><td class="num">8</td><td class="num">0.005 [-0.001, 0.010]</td><td class="num">0.011</td><td class="num">0.003 [-0.003, 0.008]</td><td class="num">27.4%</td><td class="num">40%</td></tr>
+      <tr><td>occipital (14, 27, 28, 42, 43, 44, 56)</td><td class="num">7</td><td class="num">0.005 [0.001, 0.009]</td><td class="num">0.01</td><td class="num">0.005 [0.000, 0.010]</td><td class="num">28.0%</td><td class="num">35%</td></tr>
+    </tbody>
+  </table></div>
+  <p>Random patches: n 20, mean drop 0.005, range −0.002 to 0.019. Removing any one region costs at most 4% of the easy margin, no more than similar-size patches placed at random, so decoding does not hinge on a single region; frontopolar sensors, nearest the eyes, are not singled out. <b>Limits:</b> training-time spatial dropout taught the model to cope with losing any disc of this size, and EEG spreads eye and muscle signals across many sensors. So this tests reliance on a region, not the source of the signal, and does not rule out eye or muscle contributions.</p>
+<div class="figrow"><figure><img width="1829" height="707" src="figures/09_probes.png" alt="Drop in accuracy for the subject-layer swaps and for the five scalp regions against 20 random patches." loading="lazy"><figcaption>Aim 1 probes on the trained wav2vec model (seed 1), at test time only: replacing each participant's subject layer costs far more than removing any scalp region, and no region costs more than random patches of the same size. Intervals: two-way bootstrap 95%.</figcaption></figure><figure><img width="1110" height="962" src="figures/10_scalp_regions.png" alt="Scalp map of the 60 sensors coloured by attention weight, five removed regions and 20 random patch centres." loading="lazy"><figcaption>The 60 EEG sensors in the attention module's own layout, coloured by the trained model's mean spatial attention weight, with the five regions removed in the probe and the centres of the 20 random patches.</figcaption></figure></div>
+  <p class="bridge"><span>Next</span> the loudness envelope alone already gets about twice chance. So how much of the rest is loudness? That needs a new kind of test.</p>
+</div>
+</section>
+<section class="block step" id="s5">
+<div class="wrap narrow">
+  <span class="stepno">Step 5 of 7</span>
+  <h2>Build the loudness test</h2>
+  <p class="lead">If the decoder only tracks loudness, it should fall apart when every wrong clip rises and falls in the same places as the right one. So we built those lineups.</p>
+  <div class="flowcard">
+    <div><b>What we did</b><p>Cut 2,040 three-second clips, measured each clip's slow loudness contour, and built two lineups per test clip: <b>easy</b> (random wrong clips) and <b>hard</b> (the 49 wrong clips with the most similar contour). Scored the trained models on both.</p></div>
+    <div><b>Why</b><p>A decoder that relies on loudness should lose most of its advantage from easy to hard. One that relies on content should lose less.</p></div>
+    <div><b>What we found</b><p>Hard lineups really are loudness-matched (similarity histogram below). The measure we use is <b>retention R</b>: the share of its above-chance margin a model keeps on hard lineups.</p></div>
+  </div>
+<figure><img width="2011" height="899" src="figures/02_lineup_construction.png" alt="Loudness envelopes of one heard clip with its three most similar distractors on the left and three random distractors on the right." loading="lazy"><figcaption>How a lineup is built, for one test clip. Every clip's loudness envelope (log broadband power, low-passed at 8 Hz) is compared by cosine similarity; the hard lineup takes the 49 most similar eligible clips (left, top 3 shown), the easy lineup uses all eligible clips (right, 3 random ones shown).</figcaption></figure><figure><img width="1220" height="676" src="figures/03_similarity_distributions.png" alt="Histograms of envelope similarity between each distractor and the heard clip, for all eligible distractors and for the 49 in each hard lineup." loading="lazy"><figcaption>Hard lineups really are loudness-matched: similarity of each distractor's slow envelope to the heard clip, over all 181 test clips, for all eligible distractors and for the 49 in each hard lineup.</figcaption></figure><h3>The recipe, with reasons</h3>
+  <ol>
+    <li><b>Clip pool:</b> one clip per word, from 0.5 s before to 2.5 s after the word's onset, kept if it fits inside its sound file. N = 2,040 clips; 179 are true test clips (the demo data holds 181; the manifest labels 2 of them “gap”, and we have not traced why).</li>
+    <li><b>Eligible distractors:</b> exclude the clip itself, clips that share audio with it (same file, onsets under 3 s apart) and clips that repeat a run of 3 or more of its words (function-word-only runs do not count). The repeat rule removes 0.19% of candidates. <i>Why:</i> a decoder should not be rewarded for matching words that really are in the heard clip.</li>
+    <li><b>Hard lineup:</b> the 49 eligible clips most similar to the true clip by cosine on the slow log envelope (8 Hz zero-phase low-pass). We use cosine because the repository's scoring does not centre, which matches the geometry the models see. <b>Easy lineup:</b> the exact expectation over all eligible distractors. Similarity is split into ten equal-size bands for the difficulty curve.</li>
+    <li><b>Metrics.</b> <b>F</b> = share of distractors the heard clip beats (0.5 chance, 1 perfect); <b>F_easy</b> and <b>F_hard</b> on the two lineup types. <b>R</b> (retention) = (F_hard − 0.5) / (F_easy − 0.5): how much of its above-chance margin a model keeps on hard lineups. We average within participant first, then across participants.</li>
+    <li><b>Anchors and p.</b> R depends on how accurate a model is, so we compare it with two simulated readers of equal accuracy: <b>R_loud</b> (a reader of loudness only) and <b>R_even</b> (a reader of the whole target). Both are the true target plus isotropic Gaussian noise (32 fixed draws per clip), matched to the model's F_easy. <b>p</b> = (R − R_loud) / (R_even − R_loud) places the model between them: 0 = loudness, 1 = whole target.</li>
+    <li><b>Committed decision rule</b> (<a href="guides/extension-PREDICTIONS.md">PREDICTIONS.md</a>, tag <code>predictions-v1</code>, written before any trained model was read through the lineups): p &lt; 0.33 loudness-driven, 0.33 to 0.67 mixed, &gt; 0.67 beyond loudness; a model is placed in a zone only if p's 95% interval lies fully inside it. The envelope model should validate the anchors if its R falls inside the loudness anchor's interval.</li>
+    <li><b>Uncertainty:</b> two-way bootstrap over participants and clips (2,000 replicates, 95% percentile intervals); Wilcoxon signed-rank tests across participants for paired comparisons. The intervals do <b>not</b> resample training seeds.</li>
+  </ol>
+  <figure>
+    <svg viewBox="0 0 760 170" role="img" aria-labelledby="t4 d4" style="width:100%;height:auto">
+      <title id="t4">What retention R means</title>
+      <desc id="d4">A scale from chance (F = 0.5) to perfect. The margin above chance on easy lineups shrinks on hard lineups; R is the ratio of the two margins.</desc>
+      <g font-family="system-ui,sans-serif" font-size="13" fill="#1d232b">
+        <text x="20" y="22" font-weight="700">Fraction of distractors beaten, F</text>
+        <line x1="40" y1="60" x2="720" y2="60" stroke="#999" stroke-width="2"/>
+        <g stroke="#555"><line x1="40" y1="52" x2="40" y2="68"/><line x1="380" y1="52" x2="380" y2="68"/><line x1="720" y1="52" x2="720" y2="68"/></g>
+        <text x="40" y="86" text-anchor="middle">0 (always last)</text><text x="380" y="86" text-anchor="middle">0.5 = chance</text><text x="720" y="86" text-anchor="middle">1 (always first)</text>
+        <rect x="380" y="46" width="190" height="10" fill="#1f5fa8" opacity=".8"/>
+        <text x="475" y="40" text-anchor="middle" fill="#1f5fa8">margin on easy lineups (wav2vec F_easy ≈ 0.78)</text>
+        <rect x="380" y="64" width="143" height="10" fill="#c0392b" opacity=".8"/>
+        <text x="452" y="106" text-anchor="middle" fill="#c0392b">margin on hard lineups (F_hard ≈ 0.71)</text>
+        <text x="20" y="140" font-weight="700">R = hard margin ÷ easy margin. Here 0.21 ÷ 0.28 ≈ 0.76 (seeds pooled, rounded): wav2vec keeps about three quarters.</text>
+        <text x="20" y="158" fill="#666">Illustration drawn to scale from the pooled values in the results table; R itself is computed from unrounded numbers.</text>
+      </g>
+    </svg>
+  </figure>
+<h3>Checks on the pipeline</h3>
+  <ul>
+    <li><b>Target check:</b> the largest gap between the repository's batch targets and our pool targets for participant S01 is 2.1e-4 to 2.4e-4 (threshold 1e-3). Deep Mel's exports needed its speech module in evaluation mode; in training mode BatchNorm made each clip's target depend on its batch.</li>
+    <li><b>Power check:</b> a simulated reader of the whole target, run through the whole read-out, should give p near 1: wav2vec 1.00 [0.94, 1.06], Deep Mel 1.02 [0.93, 1.10] (and 0.98, 1.04 for the other two seeds).</li>
+    <li><b>Split check:</b> training-audio and held-out distractors give the same easy score (largest difference 0.010), so distractors are not restricted to held-out audio. (A post-freeze look shows this check pools two opposite effects; see Step 7.)</li>
+    <li><b>Shuffled control</b> (chance 0.5): envelope 0.488 to 0.496, Deep Mel 0.501 to 0.514, wav2vec 0.516 to 0.548.</li>
+  </ul>
+  <p class="bridge"><span>Next</span> now we run the trained models through these lineups and see what they keep.</p>
+</div>
+</section>
+<section class="block step" id="s6">
+<div class="wrap narrow">
+  <span class="stepno">Step 6 of 7</span>
+  <h2>Results: how much is lost?</h2>
+  <p class="lead">Every model loses accuracy when the wrong clips match in loudness. The order of the loss is the main finding.</p>
+  <div class="flowcard">
+    <div><b>What we did</b><p>Read all three models (three seeds pooled) through easy and hard lineups, and turned the loss into retention R and a position p between 'loudness only' and 'whole target'.</p></div>
+    <div><b>Why</b><p>To separate what survives matched loudness (something beyond the contour) from what does not.</p></div>
+    <div><b>What we found</b><p>Retention: <b>wav2vec 0.76, Deep Mel 0.59, envelope 0.27</b>. In 50-clip lineups, top-10 falls from 58% to 46% (wav2vec), 45% to 32% (Deep Mel) and 30% to 18% (envelope); chance is 20%.</p></div>
+  </div>
+  <div class="tablewrap"><table>
+    <caption>Three seeds pooled; 95% two-way bootstrap intervals. Zone labels follow the committed rule but rest on unvalidated anchors.</caption>
+    <thead><tr><th>Model</th><th class="num">F_easy</th><th class="num">F_hard</th><th class="num">R</th><th class="num">R_loud</th><th class="num">R_even</th><th class="num">p</th><th>Zone (committed rule)</th></tr></thead>
+    <tbody>
+      <tr><td>wav2vec</td><td class="num">0.78 [0.75, 0.80]</td><td class="num">0.71 [0.69, 0.73]</td><td class="num"><b>0.76</b> [0.72, 0.80]</td><td class="num">0.65 [0.63, 0.68]</td><td class="num">0.96 [0.96, 0.97]</td><td class="num">0.34 [0.20, 0.46]</td><td>between loudness-driven and mixed</td></tr>
+      <tr><td>Deep Mel</td><td class="num">0.70 [0.68, 0.73]</td><td class="num">0.62 [0.61, 0.64]</td><td class="num"><b>0.59</b> [0.54, 0.64]</td><td class="num">0.63 [0.60, 0.66]</td><td class="num">0.85 [0.83, 0.86]</td><td class="num">−0.25 [−0.62, 0.02]</td><td>loudness-driven</td></tr>
+      <tr><td>Envelope</td><td class="num">0.58 [0.56, 0.61]</td><td class="num">0.52 [0.50, 0.54]</td><td class="num"><b>0.27</b> [0.05, 0.45]</td><td class="num">0.59 [0.52, 0.66]</td><td class="num">n/a</td><td class="num">n/a</td><td>no position; see the anchor check</td></tr>
+    </tbody>
+  </table></div>
+  <p>Per seed (1, 2, 3): wav2vec R 0.79, 0.67, 0.81 and p 0.43 [0.30, 0.55], 0.09 [−0.11, 0.26], 0.46 [0.34, 0.58]. Deep Mel R 0.73, 0.52, 0.52 and p 0.34 [0.13, 0.53], −0.56 [−1.20, −0.10], −0.53 [−1.00, −0.18]. Envelope R 0.36, 0.47, −0.19.</p>
+<figure><img width="2400" height="840" src="figures/fig_readout.png" alt="Left: retention R for each model with the loudness-reader and whole-target-reader anchors. Right: p for wav2vec and Deep Mel with zones for loudness-driven, mixed and beyond loudness." loading="lazy"><figcaption>Left: retention of each model (circle) with the two simulated anchor readers (triangles). Right: p, seeds pooled, single seeds as crosses. “Anchors not validated” is in the plot title because it matters.</figcaption></figure><figure><img width="1516" height="729" src="figures/13_position_p_forest.png" alt="Position p with 95 percent intervals per seed and pooled, against the committed zones." loading="lazy"><figcaption>Position p with 95% intervals, per seed and pooled, against the committed zones. Seeds vary a lot; the pooled wav2vec interval spans the loudness-driven and mixed zones, Deep Mel's lies in the loudness-driven zone. The zones rest on reference readers that failed their check.</figcaption></figure><figure><img width="1995" height="777" src="figures/12_per_participant_easy_hard.png" alt="Scatter of each participant's accuracy on easy lineups against hard lineups for three models, all below the no-loss diagonal." loading="lazy"><figcaption>Every participant loses accuracy on loudness-matched lineups: each dot is one participant's F on easy (x) against hard (y) lineups, averaged over three seeds. The dashed line is no loss; dotted lines mark chance.</figcaption></figure><h4>How accuracy falls as wrong clips get more loudness-similar</h4>
+<figure><img width="1500" height="900" src="figures/fig_difficulty_curves.png" alt="Fraction of distractors beaten for each model across ten loudness-similarity bands, falling toward the most similar band." loading="lazy"><figcaption>The paper figure numbers bands 1 (least similar) to 10 (most similar); the demo's band 0 is its band 10. The demo tab rebuilds this curve live from the score files for seed 1.</figcaption></figure><h4>The same finding as top-10 in 50-clip lineups</h4>
+<figure><img width="1300" height="840" src="figures/fig_lineups50.png" alt="Top-10 accuracy in 50-clip lineups with random distractors and with loudness-matched distractors for wav2vec, Deep Mel and Envelope." loading="lazy"><figcaption>Chance is 20%. Averaged over seeds: wav2vec 58% with random distractors and 46% with loudness-matched ones; Deep Mel 45% and 32%; Envelope 30% and 18%.</figcaption></figure><h4>What the decoder actually chooses</h4>
+<figure><img width="2756" height="1237" src="figures/16_example_lineups.png" alt="Eight most probable of 50 candidates for one test clip under the wav2vec model, for a well-decoded and a median participant, with random and loudness-matched distractors." loading="lazy"><figcaption>For one test clip, the eight most probable of 50 candidates under the wav2vec model (seed 1), for a well-decoded and a median participant, with random or loudness-matched distractors. Labels are the words in each 3 s clip. Try your own in the demo tab.</figcaption></figure><h4>Against the committed rule and predictions</h4>
+  <h4>Against the committed rule and predictions</h4>
+  <ul>
+    <li><b>wav2vec:</b> p 0.34 [0.20, 0.46], between loudness-driven and mixed. The paper's lexical and semantic account predicted p above 0.67, which the interval excludes; decoding driven by loudness predicted p near 0, which it also excludes. With the raw-envelope anchor (a committed robustness check): p 0.27 [0.12, 0.40], the same description.</li>
+    <li><b>Deep Mel:</b> p −0.25 [−0.62, 0.02], loudness-driven; −0.49 [−0.97, −0.14] with the raw-envelope anchor. The predicted outcome if pretraining reduces reliance on loudness, Deep Mel below wav2vec, is observed: wav2vec minus Deep Mel is 0.59 [0.36, 0.92] in p and 0.17 [0.12, 0.22] in R. Across training seeds the evidence is weaker: 8 of the 9 seed pairings favour wav2vec, and with three seeds per model a rank test cannot go below p = 0.10.</li>
+    <li><b>Envelope:</b> the committed criterion for validating the anchors fails in every loudness space tested (slow envelope: R 0.27 against 0.59 [0.52, 0.66], difference −0.32 [−0.55, −0.14]; raw envelope: 0.63 [0.56, 0.69], −0.35 [−0.58, −0.17]; the model's own targets: 0.66 [0.58, 0.72], −0.38 [−0.62, −0.21]). As predicted for a loudness decoder, its accuracy on loudness-matched lineups is at chance.</li>
+  </ul>
+  <p class="bridge"><span>Next</span> these numbers lean on reference readers we built ourselves. Do they hold up?</p>
+</div>
+</section>
+<section class="block step" id="s7">
+<div class="wrap narrow">
+  <span class="stepno">Step 7 of 7</span>
+  <h2>How far to trust it</h2>
+  <p class="lead">We committed the decision rule before looking at the results, and then checked the pieces it rests on. One of the checks failed, so we say so.</p>
+  <div class="flowcard">
+    <div><b>What we did</b><p>Ran a check on the simulated reference readers (a trained envelope model should keep as much as a loudness reader of the same accuracy) and a post-freeze check of the shuffled control.</p></div>
+    <div><b>Why</b><p>p only means something if its two anchors are right. The retention numbers (R, 50-clip top-10) do not need them.</p></div>
+    <div><b>What we found</b><p><b>The anchors are not validated</b>: the envelope model keeps far less than the loudness reader, so the zone labels are soft. The ordering wav2vec &gt; Deep Mel &gt; envelope does not depend on them.</p></div>
+  </div>
+  <h3>How to read these numbers (our caveats)</h3>
+  <div class="callout">
+    <p><b>The anchors are not validated.</b> Their noise model, the true target plus isotropic Gaussian noise, loses less on loudness-matched lineups than a trained envelope decoder does at the same accuracy, so it is too forgiving, and it may be for the whole-target reader too. The zone labels follow the committed rule but rest on that unvalidated scale. Deep Mel's negative p fits the same picture.</p>
+  </div>
+<figure><img width="1590" height="684" src="figures/14_anchor_check.png" alt="Retention of a trained envelope decoder compared with a simulated loudness reader of the same accuracy, in three loudness spaces." loading="lazy"><figcaption>The committed validation check: a trained envelope decoder should retain as much as a simulated loudness reader of the same accuracy. It retains far less in every loudness space tested, so the simulated readers are too forgiving.</figcaption></figure><figure><img width="1316" height="830" src="figures/04_reference_readers.png" alt="Simulated reader retention curves against easy-lineup accuracy, with the trained models marked." loading="lazy"><figcaption>The reference readers behind p. Each curve is a simulated reader (true target plus Gaussian noise) at increasing accuracy; the model's p is its position between the loudness reader and its own whole-target reader at its own F_easy. The envelope model falls far below every loudness reader, which is why the readers are not validated.</figcaption></figure><figure><img width="825" height="600" src="figures/step_zero.png" alt="Retention on the hard lineup against easy-lineup accuracy for the loudness anchors, the wav2vec and Deep Mel whole-target readers and the envelope reader." loading="lazy"><figcaption>Anchor curves: retention a simulated reader keeps, as a function of its easy-lineup accuracy. The trained envelope decoder keeps 0.27, below the loudness anchor (0.59), which is why we say the anchors are not validated.</figcaption></figure>  <ul>
+    <li><b>What does not depend on the anchors:</b> on the same lineups wav2vec keeps 0.76 of its margin, Deep Mel 0.59, the envelope model 0.27, and the 50-clip numbers show the same ordering. The anchor curves change by only about 0.03 across these models' easy scores, so differences in accuracy do not explain the ordering under the anchors' own model.</li>
+    <li><b>Seeds vary a lot</b> (one wav2vec seed retains less than one Deep Mel seed), and the intervals do not include that variation.</li>
+    <li><b>Loudness-matched clips can also share speech rate and prosody</b>, so the loss is “loudness-contour related”, not strictly loudness.</li>
+    <li><b>Narrowed claim:</b> on Brennan EEG, a substantial part of what all three decoders use is lost when the wrong candidates share the true clip's loudness contour; wav2vec loses less than Deep Mel, and what it keeps is not identified by this test.</li>
+  </ul>
+<h3>Post-freeze, exploratory: the shuffled control</h3>
+  
+  <p>Not part of the committed analysis (seed 1 of each model). Every test window is paired with every test clip that does not overlap its own, and we measure the share of distractors the clip beats; chance is 0.5. wav2vec gets 0.543 over all eligible distractors and 0.532 over the clip's loudness-matched lineup. Against other test clips it is at chance (0.499); against training, validation and gap clips it is 0.541, 0.558 and 0.552. So the offset is a preference for test-split clips as a group, on both lineup types. The targets carry the same structure (another test clip's noise-free wav2vec target beats 0.727 of eligible distractors and 0.770 of its loudness-matched lineup), and <b>why test clips cluster in wav2vec's space is not identified</b>. Deep Mel shows a weaker version (model 0.516, target 0.569), the envelope model none (0.496, 0.482). The paper-style metric ranks only test clips, so it is unaffected; subtracting each lineup type's shuffled baseline barely changes retention for seed 1 (wav2vec 0.79 → 0.79; Deep Mel 0.73 → 0.75; Envelope 0.36 → 0.34).</p>
+<figure><img width="1545" height="649" src="figures/15_shuffled_control.png" alt="Share of distractors beaten by an unrelated test clip for three models, against chance 0.5." loading="lazy"><figcaption>Post-freeze check of the shuffled control (seed 1): an unrelated test clip should beat half of the distractors. For wav2vec it beats more of the non-test clips but exactly half of the other test clips, and its targets alone show the same clustering; retention is barely affected.</figcaption></figure>
+  <p class="bridge"><span>Next</span> so what do we conclude?</p>
+</div>
+</section>
+<section class="block step" id="s8">
+<div class="wrap narrow">
+  <span class="stepno">The answer</span>
+  <h2>Conclusion</h2>
+  <p><b>Does the contrastive EEG decoder use content, or loudness?</b> Both, and loudness more than the paper's account suggests. When every wrong clip shares the true clip's loudness contour, all three decoders lose accuracy. wav2vec keeps 0.76 of its above-chance margin, Deep Mel 0.59 and the loudness-only envelope model 0.27 (which is back at chance on those lineups). The ordering is what we trust most: stronger pretrained targets keep more, so they use something beyond the loudness contour. Positions on the loudness-to-content scale (p = 0.34 for wav2vec) rule out both the paper's lexical and semantic prediction (p above 0.67) and pure loudness (p near 0), but they rest on anchors that we could not validate.</p>
+  <p>The ablations explain why the framework works at all: the contrastive loss is essential (regression is exactly at chance), a pretrained target adds about 17 points over a loudness-only one, a per-participant subject layer matters on EEG, and no single scalp region is needed.</p>
+  <h3>What we do not know</h3>
+  <ul>
+    <li>What wav2vec keeps on loudness-matched lineups. It might be words, phonetic detail, pitch, prosody or something else; this test does not identify it.</li>
+    <li>Whether the anchors' noise model can be fixed. The envelope model fails the committed check in every loudness space we tried.</li>
+    <li>How much of the seed-to-seed spread matters. With three seeds per model, intervals exclude seed variation.</li>
+    <li>Whether eye or muscle signals contribute; single-region removal does not rule it out.</li>
+    <li>Why test-split clips sit close together in wav2vec's space (post-freeze, exploratory).</li>
+  </ul>
+  <h3>Next steps we would take (suggestions, not results)</h3>
+  <ul>
+    <li>Match lineups on speech rate or pitch separately from loudness to see which part of the contour matters.</li>
+    <li>Calibrate the loudness anchor on a trained envelope decoder instead of added Gaussian noise, so that p becomes interpretable.</li>
+    <li>More seeds, so the ordering can be tested rather than described.</li>
+  </ul>
+  <h3>Credits</h3>
+  <p class="small">Audio: LibriVox recording of <i>Alice's Adventures in Wonderland</i>, chapter 1 (public domain). EEG: Brennan and Hale (2019), CC BY 4.0. Method and code: Défossez et al. (2023), facebookresearch/brainmagick (CC BY-NC 4.0, which also governs our use of it).</p>
+</div>
+</section>
+
+<section class="block" id="bibliography">
+<div class="wrap narrow">
+  <span class="sec-num">References</span>
+
+  <h2>Bibliography</h2>
+  <p class="small muted">Core references first, then related work. Entries were written from our knowledge of these papers; please check volume and page details against the publisher before the final hand-in.</p>
+  <h3>The paper and data</h3>
+  <ol class="bib">
+    <li>Défossez, A., Caucheteux, C., Rapin, J., Kabeli, O. and King, J.-R. (2023). Decoding speech perception from non-invasive brain recordings. <i>Nature Machine Intelligence</i> 5, 1097–1107. Code: github.com/facebookresearch/brainmagick.</li>
+    <li>Brennan, J. R. and Hale, J. T. (2019). Hierarchical structure guides rapid linguistic predictions during naturalistic listening. <i>PLoS ONE</i> 14(1): e0207741. (EEG dataset; Deep Blue record bg257f92t.)</li>
+  </ol>
+  <h3>Methods we build on</h3>
+  <ol class="bib" start="3">
+    <li>Baevski, A., Zhou, H., Mohamed, A. and Auli, M. (2020). wav2vec 2.0: a framework for self-supervised learning of speech representations. <i>Advances in Neural Information Processing Systems</i> 33.</li>
+    <li>Radford, A. et al. (2021). Learning transferable visual models from natural language supervision (CLIP). <i>Proceedings of ICML</i>. The contrastive loss family used in the decoder.</li>
+    <li>van den Oord, A., Li, Y. and Vinyals, O. (2018). Representation learning with contrastive predictive coding. arXiv:1807.03748.</li>
+    <li>Wilcoxon, F. (1945). Individual comparisons by ranking methods. <i>Biometrics Bulletin</i> 1(6), 80–83. (Signed-rank test.)</li>
+  </ol>
+  <h3>Related work: the brain tracks speech loudness</h3>
+  <ol class="bib" start="7">
+    <li>Lalor, E. C. and Foxe, J. J. (2010). Neural responses to uninterrupted natural speech can be extracted with precise temporal resolution. <i>European Journal of Neuroscience</i> 31(1), 189–193.</li>
+    <li>Ding, N. and Simon, J. Z. (2012). Neural coding of continuous speech in auditory cortex during monaural and dichotic listening. <i>Journal of Neurophysiology</i> 107(1), 78–89.</li>
+    <li>Crosse, M. J., Di Liberto, G. M., Bednar, A. and Lalor, E. C. (2016). The multivariate temporal response function (mTRF) toolbox. <i>Frontiers in Human Neuroscience</i> 10, 604.</li>
+  </ol>
+  <h3>Related work: beyond loudness, and decoding</h3>
+  <ol class="bib" start="10">
+    <li>Di Liberto, G. M., O'Sullivan, J. A. and Lalor, E. C. (2015). Low-frequency cortical entrainment to speech reflects phoneme-level processing. <i>Current Biology</i> 25(19), 2457–2465.</li>
+    <li>Broderick, M. P., Anderson, A. J., Di Liberto, G. M., Crosse, M. J. and Lalor, E. C. (2018). Electrophysiological correlates of semantic dissimilarity reflect the comprehension of natural, narrative speech. <i>Current Biology</i> 28(5), 803–809.</li>
+    <li>Anumanchipalli, G. K., Chartier, J. and Chang, E. F. (2019). Speech synthesis from neural decoding of spoken sentences. <i>Nature</i> 568, 493–498. (Invasive decoding, for contrast.)</li>
+    <li>Moses, D. A. et al. (2021). Neuroprosthesis for decoding speech in a paralyzed person with anarthria. <i>New England Journal of Medicine</i> 385, 217–227. (Invasive decoding, for contrast.)</li>
+  </ol>
+  <h3>Data sources</h3>
+  <ol class="bib" start="14">
+    <li>LibriVox. <i>Alice's Adventures in Wonderland</i>, chapter 1. Public-domain audio recording.</li>
+  </ol>
+</div>
+</section>
+
+<!-- ======================= READMEs ======================= -->
+<section class="block" id="guides">
+<div class="wrap narrow">
+  <span class="sec-num">Files</span>
+  <h2>Project READMEs and result files</h2>
+  <p>The guides that accompany the code, shown as plain text copies. Open one to read it here.</p>
+  <div id="guide-list"></div>
+</div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    Hasita Chowdary Meka and Ardhra Ann Denny · CS 7150 · Poster day Dec 10. Static page: no tracking, no external libraries. The upstream model code is CC BY-NC 4.0, so this project is for non-commercial use.
+  </div>
+</footer>
+<script src="site.js"></script>
+<script type="module" src="guides.js"></script>
+</body>
+</html>
