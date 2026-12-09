@@ -8,6 +8,7 @@
 .p-head .p-by { color: #fff; font-weight: 600; font-size: 1.15em; margin-bottom: .2em; }
 .p-link { text-align: center; border: 2px dashed #8b95a3; border-radius: .6em; padding: .7em 1em; font-size: .9em; max-width: 17em; }
 .p-link b { display: block; font-size: 1.1em; color: #ffd7a8; }
+.p-link a { color: #fff; font-weight: 600; word-break: break-word; }
 .p-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1em; padding: 1.1em; align-items: start; }
 .p-col { display: grid; gap: 1.1em; align-content: start; }
 .p-box { border: 1px solid var(--line); border-radius: .7em; padding: .9em 1.1em 1em; background: #fdfcf9; }
