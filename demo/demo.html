@@ -18,6 +18,82 @@
   </div>
 </header>
 <main>
+<!-- ======================= HOW THE DECODER WORKS ======================= -->
+<section id="decoder" class="block" aria-labelledby="decoder-h">
+<div class="wrap">
+  <span class="sec-num">Before the demo</span>
+  <h2 class="sec" id="decoder-h">How the decoder works</h2>
+  <p style="max-width:760px">The model is a <em>retrieval</em> decoder. It never writes out speech. It takes 3 seconds of EEG and a list of candidate 3-second clips, and ranks the candidates by how well each one matches the brain recording. Everything in the demo below is that ranking.</p>
+
+  <div class="panel">
+    <h3>The pipeline</h3>
+    <svg viewBox="0 0 960 300" role="img" aria-labelledby="dt dd" style="width:100%;height:auto">
+      <title id="dt">How the decoder scores a candidate clip</title>
+      <desc id="dd">EEG goes through the brain module to give Z. Each candidate clip goes through a frozen wav2vec model to give Y. The score of a candidate is the inner product of Z and Y divided by the length of Y. A softmax over the candidate scores gives probabilities.</desc>
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1d232b"/></marker></defs>
+      <g font-family="system-ui,sans-serif" font-size="13.5" fill="#1d232b">
+        <!-- brain branch -->
+        <rect x="10" y="20" width="170" height="64" rx="10" fill="#fff" stroke="#cfc9bb"/>
+        <text x="95" y="46" text-anchor="middle" font-weight="700">EEG window</text><text x="95" y="66" text-anchor="middle" fill="#666">60 sensors, 3 s</text>
+        <line x1="180" y1="52" x2="228" y2="52" stroke="#1d232b" stroke-width="2" marker-end="url(#ah)"/>
+        <rect x="230" y="14" width="250" height="76" rx="10" fill="#e8f0fa" stroke="#1f5fa8"/>
+        <text x="355" y="38" text-anchor="middle" font-weight="700">Brain module (trained)</text>
+        <text x="355" y="58" text-anchor="middle" fill="#444">spatial attention · subject layer</text>
+        <text x="355" y="76" text-anchor="middle" fill="#444">dilated convolutions</text>
+        <line x1="480" y1="52" x2="528" y2="52" stroke="#1d232b" stroke-width="2" marker-end="url(#ah)"/>
+        <rect x="530" y="22" width="110" height="60" rx="10" fill="#fff" stroke="#1f5fa8" stroke-width="2"/>
+        <text x="585" y="48" text-anchor="middle" font-weight="700" font-size="18">Z</text><text x="585" y="68" text-anchor="middle" fill="#666">brain's guess</text>
+        <!-- speech branch -->
+        <rect x="10" y="190" width="170" height="64" rx="10" fill="#fff" stroke="#cfc9bb"/>
+        <text x="95" y="216" text-anchor="middle" font-weight="700">Candidate clip c</text><text x="95" y="236" text-anchor="middle" fill="#666">3 s of audio</text>
+        <line x1="180" y1="222" x2="228" y2="222" stroke="#1d232b" stroke-width="2" marker-end="url(#ah)"/>
+        <rect x="230" y="184" width="250" height="76" rx="10" fill="#f2efe6" stroke="#8a8370"/>
+        <text x="355" y="210" text-anchor="middle" font-weight="700">wav2vec 2.0 (frozen)</text>
+        <text x="355" y="230" text-anchor="middle" fill="#444">pretrained on speech, not trained here</text>
+        <line x1="480" y1="222" x2="528" y2="222" stroke="#1d232b" stroke-width="2" marker-end="url(#ah)"/>
+        <rect x="530" y="192" width="110" height="60" rx="10" fill="#fff" stroke="#8a8370" stroke-width="2"/>
+        <text x="585" y="218" text-anchor="middle" font-weight="700" font-size="18">Y<tspan font-size="12" dy="4">c</tspan></text><text x="585" y="240" text-anchor="middle" fill="#666" font-size="12">true features</text>
+        <!-- score -->
+        <path d="M640 52 C690 52 690 137 730 137" fill="none" stroke="#1d232b" stroke-width="2"/>
+        <path d="M640 222 C690 222 690 137 730 137" fill="none" stroke="#1d232b" stroke-width="2" marker-end="url(#ah)"/>
+        <rect x="732" y="92" width="218" height="90" rx="10" fill="#fff" stroke="#b4540a" stroke-width="2"/>
+        <text x="841" y="118" text-anchor="middle" font-weight="700">Score</text>
+        <text x="841" y="142" text-anchor="middle" font-size="15">s = ⟨Z, Y<tspan font-size="11" dy="3">c</tspan><tspan dy="-3">⟩ / ‖Y</tspan><tspan font-size="11" dy="3">c</tspan><tspan dy="-3">‖</tspan></text>
+        <text x="841" y="166" text-anchor="middle" fill="#666" font-size="12.5">how much Z and Yc agree</text>
+        <text x="480" y="288" text-anchor="middle" fill="#444">Repeat for every candidate in the lineup, then a softmax turns the scores into probabilities. The highest score is rank 1.</text>
+      </g>
+    </svg>
+    <ul class="small">
+      <li><b>Z</b> is the brain module's guess, at each moment of the 3 s, of what wav2vec would compute for the heard speech. <b>Y<sub>c</sub></b> is what wav2vec actually computes for candidate clip c. Both are tables of numbers with the same shape.</li>
+      <li><b>The score</b> multiplies Z and Y<sub>c</sub> entry by entry and adds up: large when they rise and fall together. Dividing by the length of Y<sub>c</sub> stops a clip from winning just because its features are big.</li>
+      <li><b>Training.</b> For each EEG window, the clip actually heard should get a higher score than the other clips in the batch. That is a contrastive loss: the softmax probability of the heard clip is pushed up.</li>
+      <li><b>The other models in the demo</b> swap what Y is: Deep Mel uses a spectrogram-style target, and the envelope model uses only loudness over time. Same brain module, same score.</li>
+    </ul>
+  </div>
+
+  <div class="panel" id="dec-live">
+    <h3>Try it: from scores to a ranking</h3>
+    <p class="small muted" style="margin-top:0">Real scores from our frozen models (seed 1). Each row is one candidate for one EEG window: the heard clip and its five most loudness-similar wrong clips. The raw score s is turned into a probability by a softmax: subtract the best score, take e<sup>x</sup>, divide by the total.</p>
+    <div class="dec-ctl">
+      <label>Model <select id="dec-m"><option value="w2v">wav2vec</option><option value="deepmel">Deep Mel</option><option value="envelope">Envelope only</option></select></label>
+      <label>Participant <span id="dec-pv">1</span> <input type="range" id="dec-p" min="0" max="32" value="0"></label>
+      <label>Clip <span id="dec-tv">1</span> <input type="range" id="dec-t" min="0" max="180" value="0"></label>
+    </div>
+    <table class="dec-tab">
+      <thead><tr><th>Rank</th><th>Candidate (words)</th><th>Score s</th><th>e^(s − best)</th><th>Probability</th></tr></thead>
+      <tbody id="dec-rows"></tbody>
+    </table>
+    <p class="small" id="dec-note"></p>
+  </div>
+</div>
+</section>
+<style>
+.dec-ctl{display:flex;flex-wrap:wrap;gap:18px;margin:10px 0}.dec-ctl label{font-size:.9rem}
+.dec-tab{width:100%;border-collapse:collapse;font-size:.9rem}.dec-tab th,.dec-tab td{padding:6px 8px;border-bottom:1px solid #e6e1d4;text-align:left;vertical-align:middle}
+.dec-tab td.num,.dec-tab span.num{font-variant-numeric:tabular-nums}.dec-tab tr.heard{background:#fbeede}
+.dec-tab .bar{display:inline-block;height:10px;background:#1f5fa8;border-radius:3px;vertical-align:middle;min-width:2px}
+</style>
+
 <!-- ======================= DEMO ======================= -->
 <section id="demo" aria-labelledby="demo-h">
 <div class="wrap">
@@ -203,5 +279,6 @@
 </footer>
 <script src="site.js"></script>
 <script type="module" src="app.js"></script>
+<script type="module" src="decoder.js"></script>
 </body>
 </html>
