@@ -85,12 +85,29 @@
     </table>
     <p class="small" id="dec-note"></p>
   </div>
+<div class="panel" id="cmp-live">
+    <h3>The paper's original test, next to ours</h3>
+    <p class="small muted" style="margin-top:0">Défossez et al. hid the heard clip among <b>random</b> clips. We ask the same model the same question, but with wrong clips that follow the heard clip's loudness contour. Same EEG window, same trained model, same lineup size: only the choice of wrong clips differs.</p>
+    <div class="dec-ctl">
+      <label>Model <select id="cmp-m"><option value="w2v">wav2vec</option><option value="deepmel">Deep Mel</option><option value="envelope">Envelope only</option></select></label>
+      <label>Participant <span id="cmp-pv">1</span> <input type="range" id="cmp-p" min="0" max="32" value="0"></label>
+      <label>Clip <span id="cmp-tv">1</span> <input type="range" id="cmp-t" min="0" max="180" value="0"></label>
+      <label>Lineup size <span id="cmp-sv">10</span> <input type="range" id="cmp-s" min="3" max="50" value="10"></label>
+    </div>
+    <div class="cmp-cols">
+      <div><h4>Paper's test: random wrong clips</h4><div id="cmp-easy"></div><p class="small" id="cmp-easy-n"></p></div>
+      <div><h4>Ours: loudness-matched wrong clips</h4><div id="cmp-hard"></div><p class="small" id="cmp-hard-n"></p></div>
+    </div>
+    <p class="small" id="cmp-all"></p>
+    <p class="small muted">Orange bar = the heard clip. Bars are the model's softmax probabilities. The "all windows" line is computed live from the same seed-1 score files over all 33 participants × 181 clips; it counts how often the heard clip is ranked first. The random clips here are the demo's 200 stored random candidates, not a fresh draw, so it approximates the paper's setup.</p>
+  </div>
 </div>
 </section>
 <style>
 .dec-ctl{display:flex;flex-wrap:wrap;gap:18px;margin:10px 0}.dec-ctl label{font-size:.9rem}
 .dec-tab{width:100%;border-collapse:collapse;font-size:.9rem}.dec-tab th,.dec-tab td{padding:6px 8px;border-bottom:1px solid #e6e1d4;text-align:left;vertical-align:middle}
 .dec-tab td.num,.dec-tab span.num{font-variant-numeric:tabular-nums}.dec-tab tr.heard{background:#fbeede}
+.cmp-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:700px){.cmp-cols{grid-template-columns:1fr}}.cmp-cols h4{margin:.2em 0 .4em}.cmp-row{display:flex;align-items:center;gap:6px;font-size:.8rem;margin:2px 0}.cmp-row .w{flex:0 0 46%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cmp-row .b{height:10px;background:#1f5fa8;border-radius:3px;min-width:2px}.cmp-row.h .b{background:#b4540a}.cmp-row.h .w{font-weight:700}
 .dec-tab .bar{display:inline-block;height:10px;background:#1f5fa8;border-radius:3px;vertical-align:middle;min-width:2px}
 </style>
 
