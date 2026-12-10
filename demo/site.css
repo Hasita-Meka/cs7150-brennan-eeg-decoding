@@ -220,3 +220,6 @@ dialog.lightbox::backdrop { background: rgba(20,24,30,.72); }
 dialog.lightbox img { max-width: 92vw; max-height: 80vh; display: block; margin: 0 auto; }
 dialog.lightbox .cap { max-width: 900px; margin: 10px auto 0; font-size: 14px; color: var(--ink-2); }
 dialog.lightbox .close { position: sticky; float: right; }
+
+/* wide diagrams inside the narrow step column */
+figure.bleed { width: min(1100px, calc(100vw - 32px)); max-width: none; position: relative; left: 50%; transform: translateX(-50%); }

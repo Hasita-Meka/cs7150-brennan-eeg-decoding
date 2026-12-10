@@ -96,5 +96,5 @@ Post-freeze check of the shuffled control (seed 1): an unrelated test clip shoul
 
 ![16_example_lineups.png](16_example_lineups.png)
 
-What the decoder chooses: for one test clip, the eight most probable of 50 candidates under the wav2vec model (seed 1), for a well-decoded and a median participant, with random or loudness-matched distractors. Labels are the words in each 3 s clip.
+What the decoder chooses: for one test clip, the eight most probable of 50 candidates under the wav2vec model (seed 1), for a well-decoded and a median participant, with random or loudness-matched distractors. Here the participants are ranked by how well the model does on this one clip (F_hard), and the well-decoded one is the top and the median the middle. The report's example figure instead takes the participant with the median overall F_easy over all clips, so it shows a different participant (heard clip ranked 3rd there, 5th here). Labels are the words in each 3 s clip.
 
