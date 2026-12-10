@@ -32,7 +32,7 @@ export function lineup(D, q, name, p, t, kind, size, band = null) {
     .sort((a, b) => b.score - a.score);
 }
 
-// The model's probability that each lineup clip is the one heard (softmax of the scores, Eq. 2).
+// The model's probability that each lineup clip is the one heard (softmax of the scores).
 export function probabilities(items) {
   const m = Math.max(...items.map((c) => c.score));
   const e = items.map((c) => Math.exp(c.score - m));

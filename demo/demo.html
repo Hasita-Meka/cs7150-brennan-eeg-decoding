@@ -192,7 +192,7 @@
       <div class="field" id="band-field" hidden>
         <label for="rng-band">Loudness-similarity band: <b id="band-val">0</b> (0 = most similar)</label>
         <input id="rng-band" type="range" min="0" max="9" value="1">
-        <div class="hint">The ten equal-size similarity bands from the lineup construction. Band 0 here is the paper-figure's band 10.</div>
+        <div class="hint">The ten equal-size similarity bands from the lineup construction. Band 0 is the most similar band.</div>
       </div>
       <div class="field">
         <label for="rng-size">Lineup size (including the heard clip): <b id="size-val">10</b></label>
@@ -231,7 +231,7 @@
         <thead><tr><th>Model or condition</th><th>Heard clip's rank</th><th>Probability given to it</th><th>All candidates, best → worst</th></tr></thead>
         <tbody></tbody>
       </table></div>
-      <p class="small muted">Rank 1 is the model's top choice. Probability is the softmax of the model's scores over this lineup (the paper's Eq. 2); the dashed tick marks chance, 1 divided by the lineup size. In each strip every cell is a candidate, darker = more probable, outlined = the heard clip. Click a row to inspect it.</p>
+      <p class="small muted">Rank 1 is the model's top choice. Probability is the softmax of the model's scores over this lineup; the dashed tick marks chance, 1 divided by the lineup size. In each strip every cell is a candidate, darker = more probable, outlined = the heard clip. Click a row to inspect it.</p>
 
       <div class="twocol">
         <div>
