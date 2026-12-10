@@ -28,7 +28,7 @@ python reproduction/run_eval_probs.py sigs=[<signature>]                        
 
 ## How to read it
 
-- wav2vec lands within one SD of the paper (25.7 is inside 28.2 ± 2.5), so we count it as reproduced. Seeds differ by up to 5 points, so any single run is noisy.
-- Deep Mel is a little below the paper; its seed range (18.6 to 24.0) reaches the paper's number at the top.
-- The gaps match: removing the subject layer costs about 8 points here (28.2 to 20.6) and 5.5 in the paper.
-- The mel-target rows of paper Table 2 (8.0% contrastive vs 6.0% regression) were also trained (signatures in `reproduction/NOTES.md`), but their top-10 values are only in `reproduction/cluster/logs/` and are not yet in a table.
+- wav2vec lands within one SD of the paper (25.7 is inside 28.2 ± 2.5), so we count it as reproduced. Seeds differ by up to 5.5 points, so any single run is noisy.
+- Deep Mel is a little below the paper; its seed range is 18.6 to 24.0, so even its best seed is just below the paper's 24.7.
+- The direction matches: removing the subject layer costs 7.6 points here (28.2 to 20.6) and 5.5 in the paper (25.7 to 20.2).
+- The mel-target rows of paper Table 2 (8.0% contrastive vs 6.0% regression) were also trained (signatures in `reproduction/NOTES.md`). Their top-10 means over three seeds, from the cluster eval logs, are 5.8 (contrastive) and 6.1 (regression).

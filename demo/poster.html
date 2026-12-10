@@ -35,7 +35,7 @@
         <h2>The question</h2>
         <p class="p-big">Does an EEG speech decoder use what was said, or only how loud it was?</p>
         <p>Défossez et al. train a network that reads 3 s of EEG and picks the clip the person heard out of about 190 candidates. Guessing puts it in the top 10 only 5.26% of the time.</p>
-        <p>The paper credits words and meaning. It never tests wrong clips that share the right clip's <b>loudness contour</b>, the slow rise and fall of the sound. That is our test.</p>
+        <p>The paper credits words and meaning. It never tests wrong clips with a <b>loudness contour</b> similar to the right clip's, the slow rise and fall of the sound. That is our test.</p>
       </div>
       <div class="p-box blue">
         <h2>How we asked it</h2>
@@ -66,7 +66,7 @@
       <div class="p-box blue">
         <h2>1 · We reproduce the paper</h2>
         <figure><img width="1367" height="670" src="figures/05_reproduction_table2.png" alt="Top-10 accuracy for each model in the paper's Table 2, our three seeds as dots against the paper." loading="lazy"><figcaption>Top-10 over about 190 test clips, our three seeds against the paper (Brennan EEG).</figcaption></figure>
-        <p><b>wav2vec 28.2 ± 2.5%</b> against the paper's 25.7%. Nine of ten ablation rows in the paper's Table 3 match.</p>
+        <p><b>wav2vec 28.2 ± 2.5%</b> against the paper's 25.7%. The full model and eight of the nine ablations in the paper's Table 3 match.</p>
       </div>
       <div class="p-box blue">
         <h2>2 · Which ingredient matters?</h2>

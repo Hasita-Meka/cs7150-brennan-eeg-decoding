@@ -86,8 +86,8 @@
     <p class="small" id="dec-note"></p>
   </div>
 <div class="panel" id="cmp-live">
-    <h3>The paper's original test, next to ours</h3>
-    <p class="small muted" style="margin-top:0">Défossez et al. hid the heard clip among <b>random</b> clips. We ask the same model the same question, but with wrong clips that follow the heard clip's loudness contour. Same EEG window, same trained model, same lineup size: only the choice of wrong clips differs.</p>
+    <h3>A paper-style test, next to ours</h3>
+    <p class="small muted" style="margin-top:0">The paper ranks the heard clip among all the other test clips, which usually differ from it in loudness. Our <b>random</b> lineup stands in for that. We ask the same model the same question, but with wrong clips whose loudness contour is similar to the heard clip's. Same EEG window, same trained model, same lineup size: only the choice of wrong clips differs.</p>
     <div class="dec-ctl">
       <label>Model <select id="cmp-m"><option value="w2v">wav2vec</option><option value="deepmel">Deep Mel</option><option value="envelope">Envelope only</option></select></label>
       <label>Participant <span id="cmp-pv">1</span> <input type="range" id="cmp-p" min="0" max="32" value="0"></label>
@@ -95,11 +95,11 @@
       <label>Lineup size <span id="cmp-sv">10</span> <input type="range" id="cmp-s" min="3" max="50" value="10"></label>
     </div>
     <div class="cmp-cols">
-      <div><h4>Paper's test: random wrong clips</h4><div id="cmp-easy"></div><p class="small" id="cmp-easy-n"></p></div>
+      <div><h4>Paper-style test: random wrong clips</h4><div id="cmp-easy"></div><p class="small" id="cmp-easy-n"></p></div>
       <div><h4>Ours: loudness-matched wrong clips</h4><div id="cmp-hard"></div><p class="small" id="cmp-hard-n"></p></div>
     </div>
     <p class="small" id="cmp-all"></p>
-    <p class="small muted">Orange bar = the heard clip. Bars are the model's softmax probabilities. The "all windows" line is computed live from the same seed-1 score files over all 33 participants × 181 clips; it counts how often the heard clip is ranked first. The random clips here are the demo's 200 stored random candidates, not a fresh draw, so it approximates the paper's setup.</p>
+    <p class="small muted">Orange bar = the heard clip. Bars are the model's softmax probabilities. The "all windows" line is computed live from the same seed-1 score files over all 33 participants × 181 clips; it counts how often the heard clip is ranked first. The random clips here are the demo's 200 stored random candidates, not a fresh draw, so it only approximates the paper's setup (which ranks all test clips).</p>
   </div>
 </div>
 </section>
